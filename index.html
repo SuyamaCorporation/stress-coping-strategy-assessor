@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ストレス自己評価 & コーピング戦略 マッチャー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; }
+  .gradient-bg { background: linear-gradient(135deg, #ee9ca7 0%, #ffdde1 100%); }
+  .card { background: white; border-radius: 1rem; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .likert-btn { transition: all 0.2s; border-radius: 0.5rem; padding: 0.5rem 0.75rem; font-size: 0.85rem; cursor: pointer; border: 2px solid transparent; }
+  .likert-btn.selected { border-color: #ec4899; background: #fdf2f8; color: #be185d; font-weight: 600; }
+  .likert-btn:hover:not(.selected) { background: #f3f4f6; }
+  .stress-bar { transition: width 0.8s ease; }
+  .coping-card { border-radius: 0.75rem; padding: 1rem; margin-bottom: 0.5rem; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<div class="gradient-bg py-8 px-4 mb-8">
+  <div class="max-w-2xl mx-auto">
+    <h1 class="text-3xl font-bold text-gray-800 mb-2">🌸 ストレス自己評価 & コーピング戦略</h1>
+    <p class="text-pink-700">PSS-10でストレスを測定し、あなたに合った対処法を見つけよう</p>
+  </div>
+</div>
+
+<div class="max-w-2xl mx-auto px-4 pb-12">
+
+  <!-- ナビ -->
+  <div id="navSection" class="flex gap-2 mb-6">
+    <button onclick="showSection('quiz')" id="navQuiz" class="flex-1 py-2 rounded-xl font-semibold bg-pink-500 text-white" aria-label="診断タブ">📝 PSS診断</button>
+    <button onclick="showSection('type')" id="navType" class="flex-1 py-2 rounded-xl font-semibold bg-gray-200 text-gray-600" aria-label="タイプ選択タブ">🎯 タイプ選択</button>
+    <button onclick="showSection('history')" id="navHistory" class="flex-1 py-2 rounded-xl font-semibold bg-gray-200 text-gray-600" aria-label="履歴タブ">📊 過去の結果</button>
+  </div>
+
+  <!-- PSS-10 クイズ -->
+  <div id="quizSection">
+    <div class="card p-6 mb-4">
+      <h2 class="text-lg font-bold text-gray-800 mb-1">PSS-10 知覚ストレス尺度</h2>
+      <p class="text-sm text-gray-500 mb-4">過去1ヶ月間についてお答えください。0=まったくない〜4=非常によくある</p>
+      <div id="pssQuestions" class="space-y-5"></div>
+    </div>
+    <button onclick="calcPSS()" class="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 rounded-xl transition" aria-label="ストレスを測定">
+      🔍 ストレスを測定する
+    </button>
+  </div>
+
+  <!-- タイプ選択 -->
+  <div id="typeSection" class="hidden">
+    <div class="card p-6">
+      <h2 class="text-lg font-bold text-gray-800 mb-4">どのタイプのストレスを感じていますか？（複数選択可）</h2>
+      <div id="stressTypes" class="space-y-3"></div>
+      <button onclick="showCoping()" class="mt-6 w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 rounded-xl transition" aria-label="コーピング戦略を見る">
+        💡 コーピング戦略を見る
+      </button>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="resultSection" class="hidden">
+    <!-- スコア -->
+    <div class="card p-6 mb-4">
+      <h2 class="text-lg font-bold text-gray-800 mb-4">📊 ストレスレベル</h2>
+      <div class="text-center mb-4">
+        <div class="text-5xl font-bold" id="pssScore">0</div>
+        <div class="text-gray-500 text-sm mt-1">/ 40点</div>
+        <div class="text-lg font-semibold mt-2" id="pssLevel"></div>
+      </div>
+      <div class="w-full bg-gray-200 rounded-full h-4">
+        <div id="pssBar" class="stress-bar h-4 rounded-full" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between text-xs text-gray-500 mt-1">
+        <span>低 (0)</span><span>中 (14)</span><span>高 (27)</span><span>最高 (40)</span>
+      </div>
+    </div>
+
+    <!-- コーピング提案 -->
+    <div class="card p-6 mb-4">
+      <h2 class="text-lg font-bold text-gray-800 mb-4">💡 あなたに合ったコーピング戦略</h2>
+      <div id="copingRecommendations"></div>
+    </div>
+
+    <div class="flex gap-3">
+      <button onclick="saveResult()" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-xl transition" aria-label="結果を保存">💾 結果を保存</button>
+      <button onclick="resetQuiz()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3 rounded-xl transition" aria-label="もう一度">🔄 もう一度</button>
+    </div>
+  </div>
+
+  <!-- 履歴 -->
+  <div id="historySection" class="hidden">
+    <div class="card p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-bold text-gray-800">📊 過去の結果</h2>
+        <button onclick="clearHistory()" class="text-red-400 text-sm hover:underline" aria-label="履歴消去">消去</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PSS_QUESTIONS = [
+  { q: '予期していなかったことが起き、困ってしまいましたか？', reversed: false },
+  { q: '大切なことをうまくコントロールできないと感じましたか？', reversed: false },
+  { q: '神経が過敏になったり、「ストレスが多い」と感じましたか？', reversed: false },
+  { q: '個人的な問題をうまく処理できましたか？', reversed: true },
+  { q: '物事があなたの思い通りに進んでいると感じましたか？', reversed: true },
+  { q: 'しなくてはならないことすべてに対処できないと感じましたか？', reversed: false },
+  { q: '怒りっぽくないでいられましたか？', reversed: true },
+  { q: '物事をうまくコントロールできていると感じましたか？', reversed: true },
+  { q: 'あなたのコントロール外のことで怒りを感じましたか？', reversed: false },
+  { q: '困難が積み重なって、それを乗り越えられないと感じましたか？', reversed: false },
+];
+
+const STRESS_TYPES = [
+  { id: 'interpersonal', label: '👥 対人関係', desc: '人間関係・職場の人・家族とのトラブル' },
+  { id: 'work', label: '💼 業務・仕事', desc: '仕事量・締め切り・目標のプレッシャー' },
+  { id: 'health', label: '🏥 健康', desc: '体の調子・病気・睡眠の問題' },
+  { id: 'financial', label: '💰 経済的', desc: 'お金・収入・将来の不安' },
+  { id: 'other', label: '🌍 その他', desc: '将来への不安・環境の変化' },
+];
+
+const COPING_STRATEGIES = {
+  interpersonal: {
+    problem: ['アサーティブコミュニケーションの練習（「私は〜と感じる」形式）', '境界線の設定（NOを言う練習）', '信頼できる人への相談', '状況の可視化（感情日記）'],
+    emotion: ['ポジティブな自己対話（「これは永遠ではない」）', '感情の名前付け（ラベリング法）', '呼吸法（4-7-8呼吸）で即時鎮静'],
+    avoidance: ['一時的なSNS断食', '物理的距離を置く（散歩）'],
+  },
+  work: {
+    problem: ['タスクの優先順位付け（アイゼンハワーマトリクス）', 'ポモドーロテクニック（25分集中×5分休憩）', '上司・同僚への業務量交渉', '今日できることを3つに絞る'],
+    emotion: ['完璧主義への挑戦（「十分に良い」基準の設定）', '作業のゲーミフィケーション', 'タスク完了後の小さなご褒美'],
+    avoidance: ['仕事とプライベートの時間的分離', '通知をオフにする集中タイム'],
+  },
+  health: {
+    problem: ['睡眠スケジュールの固定化', '定期的な軽い運動（20分ウォーク）', '専門医への相談', '食事・水分の記録'],
+    emotion: ['ボディスキャン瞑想（身体感覚に集中）', '健康への感謝日記', '「コントロールできること・できないこと」の仕分け'],
+    avoidance: ['健康不安のニュース制限', 'リラクゼーション音楽・アロマ'],
+  },
+  financial: {
+    problem: ['現実的な家計の可視化（収支一覧作成）', '緊急時ファンドの目標設定', '無駄な支出のカット（1週間レビュー）', 'ファイナンシャルプランナーへの相談'],
+    emotion: ['「今日一日の生活には困っていない」現実確認', '比較から逃れる（SNS断食）', '感謝日記（今ある豊かさに焦点）'],
+    avoidance: ['衝動買い防止（24時間ルール）', '金融ニュースを週1チェックに制限'],
+  },
+  other: {
+    problem: ['「コントロール可能vs不可能」の整理', '小さな目標設定（今日できること1つ）', '情報収集量の制限'],
+    emotion: ['マインドフルネス（今この瞬間に集中）', 'ジャーナリング（不安を書き出す）', '価値観の再確認（自分にとって大切なものリスト）'],
+    avoidance: ['ニュース・SNS消費の時間制限', '自然の中での時間'],
+  },
+};
+
+let answers = Array(10).fill(null);
+let selectedTypes = new Set();
+let currentScore = 0;
+let history = JSON.parse(localStorage.getItem('stressHistory') || '[]');
+
+function renderQuestions() {
+  const el = document.getElementById('pssQuestions');
+  el.innerHTML = PSS_QUESTIONS.map((q, i) => `
+    <div class="border-b border-gray-100 pb-4 last:border-0">
+      <p class="text-sm font-medium text-gray-800 mb-2">${i+1}. ${q.q}</p>
+      <div class="flex gap-1 flex-wrap">
+        ${['まったくない', 'ほとんどない', 'ときどき', 'かなりある', '非常によくある'].map((label, v) => `
+          <button onclick="selectAnswer(${i},${v})" id="q${i}v${v}" class="likert-btn bg-gray-50 border-gray-200" aria-label="${label}">
+            <div class="text-xs text-gray-500">${v}</div>
+            <div>${label}</div>
+          </button>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function selectAnswer(qi, val) {
+  answers[qi] = val;
+  for (let v = 0; v < 5; v++) {
+    const btn = document.getElementById(`q${qi}v${v}`);
+    btn.classList.toggle('selected', v === val);
+  }
+}
+
+function calcPSS() {
+  if (answers.includes(null)) {
+    alert('すべての質問に回答してください'); return;
+  }
+  let score = 0;
+  PSS_QUESTIONS.forEach((q, i) => {
+    score += q.reversed ? (4 - answers[i]) : answers[i];
+  });
+  currentScore = score;
+  showResult(score);
+  showSection('type');
+}
+
+function showResult(score) {
+  document.getElementById('pssScore').textContent = score;
+  const level = score <= 13 ? { label: '低ストレス ✅', color: 'text-green-600', barColor: 'bg-green-500' }
+    : score <= 26 ? { label: '中ストレス ⚠️', color: 'text-yellow-600', barColor: 'bg-yellow-500' }
+    : { label: '高ストレス ❌', color: 'text-red-600', barColor: 'bg-red-500' };
+  document.getElementById('pssLevel').textContent = level.label;
+  document.getElementById('pssLevel').className = 'text-lg font-semibold mt-2 ' + level.color;
+  document.getElementById('pssBar').className = 'stress-bar h-4 rounded-full ' + level.barColor;
+  setTimeout(() => { document.getElementById('pssBar').style.width = (score / 40 * 100) + '%'; }, 100);
+}
+
+function renderTypeSelector() {
+  const el = document.getElementById('stressTypes');
+  el.innerHTML = STRESS_TYPES.map(t => `
+    <div onclick="toggleType('${t.id}')" id="type-${t.id}" class="cursor-pointer p-4 rounded-xl border-2 border-gray-200 hover:border-pink-300 transition-all" role="checkbox" aria-checked="false" tabindex="0" aria-label="${t.label}">
+      <div class="font-semibold text-gray-800">${t.label}</div>
+      <div class="text-sm text-gray-500">${t.desc}</div>
+    </div>`).join('');
+}
+
+function toggleType(id) {
+  const el = document.getElementById('type-' + id);
+  if (selectedTypes.has(id)) {
+    selectedTypes.delete(id);
+    el.className = 'cursor-pointer p-4 rounded-xl border-2 border-gray-200 hover:border-pink-300 transition-all';
+    el.setAttribute('aria-checked', 'false');
+  } else {
+    selectedTypes.add(id);
+    el.className = 'cursor-pointer p-4 rounded-xl border-2 border-pink-400 bg-pink-50 transition-all';
+    el.setAttribute('aria-checked', 'true');
+  }
+}
+
+function showCoping() {
+  if (selectedTypes.size === 0) { alert('少なくとも1つ選んでください'); return; }
+  const el = document.getElementById('copingRecommendations');
+  const level = currentScore <= 13 ? 'low' : currentScore <= 26 ? 'medium' : 'high';
+
+  let html = '';
+  const categories = [
+    { key: 'problem', label: '🔧 問題焦点型コーピング', color: 'bg-blue-50 border-l-4 border-blue-400', hint: 'ストレス源を直接解決するアプローチ' },
+    { key: 'emotion', label: '💭 感情焦点型コーピング', color: 'bg-purple-50 border-l-4 border-purple-400', hint: 'ネガティブ感情を和らげるアプローチ' },
+    { key: 'avoidance', label: '🌿 回避・休養型コーピング', color: 'bg-green-50 border-l-4 border-green-400', hint: '一時的に距離を置いてリフレッシュ' },
+  ];
+
+  const types = [...selectedTypes];
+  categories.forEach(cat => {
+    const actions = [];
+    types.forEach(t => {
+      if (COPING_STRATEGIES[t] && COPING_STRATEGIES[t][cat.key]) {
+        COPING_STRATEGIES[t][cat.key].forEach(a => {
+          if (!actions.includes(a)) actions.push(a);
+        });
+      }
+    });
+    if (actions.length) {
+      html += `<div class="coping-card ${cat.color}"><div class="font-bold text-gray-800 mb-1">${cat.label}</div><div class="text-xs text-gray-500 mb-2">${cat.hint}</div><ul class="space-y-1">${actions.slice(0, 5).map(a => `<li class="text-sm text-gray-700">• ${a}</li>`).join('')}</ul></div>`;
+    }
+  });
+
+  el.innerHTML = html;
+  showSection('result');
+}
+
+function saveResult() {
+  const entry = { score: currentScore, types: [...selectedTypes], date: new Date().toLocaleDateString('ja-JP'), ts: Date.now() };
+  history.unshift(entry);
+  history = history.slice(0, 10);
+  localStorage.setItem('stressHistory', JSON.stringify(history));
+  alert('結果を保存しました');
+}
+
+function clearHistory() {
+  history = []; localStorage.removeItem('stressHistory');
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!history.length) { el.innerHTML = '<p class="text-gray-400 text-sm">過去の記録がありません</p>'; return; }
+  el.innerHTML = history.map(h => {
+    const level = h.score <= 13 ? '低' : h.score <= 26 ? '中' : '高';
+    const color = h.score <= 13 ? 'text-green-600' : h.score <= 26 ? 'text-yellow-600' : 'text-red-600';
+    return `<div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg mb-2">
+      <div><div class="text-sm font-medium text-gray-800">${h.date}</div><div class="text-xs text-gray-500">${h.types.join(', ')}</div></div>
+      <div class="text-right"><div class="text-xl font-bold ${color}">${h.score}</div><div class="text-xs text-gray-500">${level}ストレス</div></div>
+    </div>`;
+  }).join('');
+}
+
+function showSection(name) {
+  ['quiz', 'type', 'result', 'history'].forEach(s => {
+    document.getElementById(s + 'Section').classList.add('hidden');
+  });
+  document.getElementById(name + 'Section').classList.remove('hidden');
+  ['Quiz', 'Type', 'History'].forEach(s => {
+    document.getElementById('nav' + s).className = 'flex-1 py-2 rounded-xl font-semibold bg-gray-200 text-gray-600';
+  });
+  const navMap = { quiz: 'Quiz', type: 'Type', result: 'Type', history: 'History' };
+  if (navMap[name]) document.getElementById('nav' + navMap[name]).className = 'flex-1 py-2 rounded-xl font-semibold bg-pink-500 text-white';
+}
+
+function resetQuiz() {
+  answers = Array(10).fill(null);
+  selectedTypes.clear();
+  currentScore = 0;
+  renderQuestions();
+  renderTypeSelector();
+  showSection('quiz');
+}
+
+renderQuestions();
+renderTypeSelector();
+renderHistory();
+</script>
+</body>
+</html>
